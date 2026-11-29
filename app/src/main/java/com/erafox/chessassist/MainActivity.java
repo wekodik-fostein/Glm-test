@@ -47,6 +47,7 @@ public class MainActivity extends Activity {
     private AvatarButtonView avatarBtn;
     private AssistConfig cfg;
     private String stockfishWrapped;
+    private String engineV3Wrapped;
     private String cheatScript;
     private String guiScript;
     private String avatarData;
@@ -66,10 +67,11 @@ public class MainActivity extends Activity {
 
         cfg = AssistConfig.load(this);
         stockfishWrapped = readAsset("stockfish.js");
+        engineV3Wrapped = readAsset("stockfish_v3.js");
         cheatScript = readAsset("cheat.js");
         guiScript = readAsset("gui.js");
         avatarData = readAssetBase64("profile.jpg");
-        boardData = readAssetBase64("board.webp");
+        boardData = readAssetBase64("board");
         ua = browserUa();
         browserShim = makeShim();
 
@@ -391,12 +393,22 @@ public class MainActivity extends Activity {
             if (pure != null) cfg.pure = "1".equals(pure);
             String openings = u.getQueryParameter("openings");
             if (openings != null) cfg.openings = "1".equals(openings);
+            boolean engineSwitched = false;
+            String eng = u.getQueryParameter("engine");
+            if (eng != null) {
+                int e = "1".equals(eng) ? 1 : 2;
+                if (e != cfg.engine) {
+                    cfg.engine = e;
+                    engineSwitched = true;
+                }
+            }
             parseColor(u.getQueryParameter("fromColor"), 0);
             parseColor(u.getQueryParameter("toColor"), 1);
             parseColor(u.getQueryParameter("arrowColor"), 2);
             hint.setStyle(cfg.arrows, cfg.fromColor, cfg.toColor, cfg.arrowColor);
             cfg.save(this);
-            pushConfig();
+            if (engineSwitched) injectEngine(true); // swap + re-attach, then pushConfig
+            else pushConfig();
             return true;
         }
         if (url.startsWith("https://github.com/") || url.startsWith("http://github.com/")) {
@@ -569,20 +581,37 @@ public class MainActivity extends Activity {
     }
 
     private void injectEngine() {
+        injectEngine(false);
+    }
+
+    // force=true hot-swaps the engine at runtime (menu switch): cheat.js stays
+    // loaded, only the engine body is replaced and re-attached.
+    private void injectEngine(boolean force) {
         if (web == null) return;
-        String engine =
-                "(function(){"
-                + "if(window.__ca&&typeof window.__ca.engineSend==='function')return;"
-                + "var postMessage=function(x){"
-                + "  if(typeof x==='string'&&window.__ca&&window.__ca.onEngineLine)"
-                + "    window.__ca.onEngineLine(x);"
-                + "};"
-                + "var close=function(){};"
-                + "var onmessage;"
-                + stockfishWrapped
-                + "\nif(window.__ca&&window.__ca.attachEngine)window.__ca.attachEngine(onmessage);"
-                + "})();";
-        web.evaluateJavascript(cheatScript + "\n" + engine, null);
+        String body = cfg.engine == 1 ? stockfishWrapped : engineV3Wrapped;
+        if (body == null || body.isEmpty()) body = stockfishWrapped;
+        if (body == null || body.isEmpty()) return;
+        String kind = cfg.engine == 1 ? "v2" : "v3";
+        StringBuilder sb = new StringBuilder();
+        sb.append("(function(){");
+        if (force) {
+            sb.append("window.__ca&&(window.__ca.engineSend=null,window.__ca.busy=false);");
+        } else {
+            sb.append("if(window.__ca&&typeof window.__ca.engineSend==='function'")
+              .append("&&window.__caEngineKind==='").append(kind).append("')return;");
+        }
+        sb.append("window.__caEngineKind='").append(kind).append("';")
+          .append("var postMessage=function(x){")
+          .append("  if(typeof x==='string'&&window.__ca&&window.__ca.onEngineLine)")
+          .append("    window.__ca.onEngineLine(x);")
+          .append("};")
+          .append("var close=function(){};")
+          .append("var onmessage;")
+          .append(body)
+          .append("\nif(window.__ca&&window.__ca.attachEngine)window.__ca.attachEngine(onmessage);")
+          .append("})();");
+        String engine = sb.toString();
+        web.evaluateJavascript(force ? engine : cheatScript + "\n" + engine, null);
         poll.postDelayed(this::pushConfig, 350);
     }
 
