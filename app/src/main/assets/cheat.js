@@ -676,7 +676,7 @@
         }
         if (Date.now() - CF.analyzeAt < 120) return;
         if (CF.pendingFen !== currentFen()) return;
-        if (!CF.enabled || CF.proctor || !mv || mv === '(none)' || mv.length < 4) {
+        if (!CF.enabled || CF.proctor || !mv || mv === '(none)' || mv === '0000' || mv.length < 4) {
             clearHint();
             status(CF.proctor ? 'Турнир: assist off' : 'Нет хода');
             return;

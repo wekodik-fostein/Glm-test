@@ -1,4 +1,4 @@
-// JavaScript / gui.js / Android WebView / GlassLab panel, 5 functions, color pickers, timing toast, game review + eval bar.
+// JavaScript / gui.js / Android WebView / GlassLab panel, 5 functions, color pickers, timing toast, game review + eval bar, engine picker (v2/v3).
 (function () {
   if (window.__caGui) return;
 
@@ -27,6 +27,7 @@
     advantage: false,
     pure: false,
     openings: false,
+    engine: 2,
     style: 'squares',
     fromColor: '#14B8A6',
     toColor: '#14B8A6',
@@ -174,7 +175,7 @@
   });
   window.addEventListener('resize', clampPanelPos);
 
-  // ---------- 3D board (baked turntable of marble_chess_board.glb) ----------
+  // ---------- sprite mascot (same slot the 3D board turntable used) ----------
   var board = el('div',
     'position:absolute;top:40px;left:4px;width:140px;height:140px;overflow:hidden;' +
     'border-radius:10px;touch-action:none;cursor:grab;z-index:0;', panel);
@@ -203,24 +204,18 @@
       return;
     }
     if (!boardDrag) {
-      boardYaw += (0.1 + boardVel) * dt;
+      boardYaw += (0.32 + boardVel) * dt;
       boardVel *= Math.exp(-2.6 * dt);
       if (Math.abs(boardVel) < 0.0006) boardVel = 0;
     }
     if (boardImg) {
+      // Pixel-art frames switch hard: no cross-fade, the sprite just steps
+      // through its idle cycle (and scrubs under the finger while dragging).
       var f = (((boardYaw % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) / BOARD_STEP;
-      var base = Math.floor(f);
-      var i0 = base % BOARD_FRAMES, i1 = (i0 + 1) % BOARD_FRAMES, t = f - base;
+      var i0 = Math.floor(f) % BOARD_FRAMES;
       boardCtx.clearRect(0, 0, 280, 280);
-      boardCtx.globalAlpha = 1 - t;
       boardCtx.drawImage(boardImg, (i0 % BOARD_COLS) * 280, Math.floor(i0 / BOARD_COLS) * 280,
         280, 280, 0, 0, 280, 280);
-      if (t > 0.002) {
-        boardCtx.globalAlpha = t;
-        boardCtx.drawImage(boardImg, (i1 % BOARD_COLS) * 280, Math.floor(i1 / BOARD_COLS) * 280,
-          280, 280, 0, 0, 280, 280);
-      }
-      boardCtx.globalAlpha = 1;
     }
     requestAnimationFrame(drawBoard);
   }
@@ -544,6 +539,20 @@
     paintRow('openings', cfg.openings);
     queue();
     jelly(openings.button);
+  });
+
+  // ---------- engine picker (stockfish v2 / v3) ----------
+  var engineRow = makeRow('engine', 'Движок', false);
+  function paintEngine() {
+    var r = rows.engine;
+    r.button.children[1].textContent = cfg.engine === 1 ? 'Движок: Stockfish v2' : 'Движок: Stockfish v3';
+    paintRow('engine', true);
+  }
+  engineRow.button.addEventListener('click', function () {
+    cfg.engine = cfg.engine === 1 ? 2 : 1;
+    paintEngine();
+    queue();
+    jelly(engineRow.button);
   });
 
   // ---------- review (разбор ходов, в духе chess.com) ----------
@@ -1045,6 +1054,7 @@
       '&advantage=' + (cfg.advantage ? 1 : 0) +
       '&pure=' + (cfg.pure ? 1 : 0) +
       '&openings=' + (cfg.openings ? 1 : 0) +
+      '&engine=' + (cfg.engine === 1 ? 1 : 2) +
       '&style=' + cfg.style +
       '&fromColor=' + encodeURIComponent(cfg.fromColor) +
       '&toColor=' + encodeURIComponent(cfg.toColor) +
@@ -1173,6 +1183,7 @@
     if (typeof c.advantage === 'boolean') cfg.advantage = c.advantage;
     if (typeof c.pure === 'boolean') cfg.pure = c.pure;
     if (typeof c.openings === 'boolean') cfg.openings = c.openings;
+    if (c.engine === 1 || c.engine === 2) cfg.engine = c.engine;
     if (typeof c.arrows === 'boolean') cfg.arrows = c.arrows;
     if (c.style === 'arrows' || c.style === 'squares') {
       cfg.style = c.style;
@@ -1187,6 +1198,7 @@
     paintRow('advantage', cfg.advantage);
     paintRow('pure', cfg.pure);
     paintRow('openings', cfg.openings);
+    paintEngine();
     paintAccuracy();
     renderSeg();
     renderColors();
@@ -1210,6 +1222,7 @@
           multi: cfg.multi, auto: cfg.auto, timing: cfg.timing, focusPause: cfg.focusPause,
           weakMoves: cfg.weakMoves, proctorGuard: cfg.proctorGuard,
           review: cfg.review, advantage: cfg.advantage,
+          pure: cfg.pure, openings: cfg.openings, engine: cfg.engine,
           style: cfg.style, fromColor: cfg.fromColor, toColor: cfg.toColor, arrowColor: cfg.arrowColor
         },
         openMenu: openMenu, openColor: openColor,
