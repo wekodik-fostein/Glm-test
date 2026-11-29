@@ -21,6 +21,8 @@ public class AssistConfig {
     public boolean advantage = false;
     public boolean pure = false;
     public boolean openings = false;
+    // Engine pick: 1 = stockfish v2, 2 = stockfish v3 (PeSTO). Default v3.
+    public int engine = 2;
     public int fromColor = 0xFF14B8A6;
     public int toColor = 0xFF14B8A6;
     public int arrowColor = 0xFF14B8A6;
@@ -55,6 +57,7 @@ public class AssistConfig {
         a.advantage = p.getBoolean("advantage", a.advantage);
         a.pure = p.getBoolean("pure", a.pure);
         a.openings = p.getBoolean("openings", a.openings);
+        a.engine = p.getInt("engine", a.engine) == 1 ? 1 : 2;
         a.fromColor = p.getInt("fromColor", a.fromColor);
         a.toColor = p.getInt("toColor", a.toColor);
         a.arrowColor = p.getInt("arrowColor", a.arrowColor);
@@ -77,6 +80,7 @@ public class AssistConfig {
                 .putBoolean("advantage", advantage)
                 .putBoolean("pure", pure)
                 .putBoolean("openings", openings)
+                .putInt("engine", engine)
                 .putInt("fromColor", fromColor)
                 .putInt("toColor", toColor)
                 .putInt("arrowColor", arrowColor)
@@ -99,6 +103,7 @@ public class AssistConfig {
         advantage = false;
         pure = false;
         openings = false;
+        engine = 2;
         fromColor = 0xFF14B8A6;
         toColor = 0xFF14B8A6;
         arrowColor = 0xFF14B8A6;
@@ -120,6 +125,7 @@ public class AssistConfig {
             o.put("advantage", advantage);
             o.put("pure", pure);
             o.put("openings", openings);
+            o.put("engine", engine);
             o.put("style", arrows ? "arrows" : "squares");
             o.put("fromColor", hex(fromColor));
             o.put("toColor", hex(toColor));
